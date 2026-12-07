@@ -50,7 +50,7 @@
     "husky": "^9.1.7",
     "jiti": "^2.7.0",
     "lint-staged": "^17.6.3",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "storybook": "^11.0.2",
     "terser": "^5.51.4",
     "ts-patch": "^4.0.1",
