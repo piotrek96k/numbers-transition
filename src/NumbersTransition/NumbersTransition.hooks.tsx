@@ -819,11 +819,7 @@ const useLinearSolver = (): Solve<LinearEasingFunction> => {
 
   // prettier-ignore
   return (easingFunction: LinearEasingFunction, outputValue: number): number[] =>
-    [
-      [easingFunction.first(), Integer.Zero],
-      ...easingFunction.slice(Integer.One, Integer.MinusOne),
-      [easingFunction.last(), Integer.OneHundred],
-    ]
+    [[easingFunction.first(), Integer.Zero], ...easingFunction.slice(Integer.One, Integer.MinusOne), [easingFunction.last(), Integer.OneHundred]]
       .flatMap<[number, number]>(normalize)
       .reduce<[number, number][][], [[number, number], [number, number]][]>(
         findIntervals.bindArgs<(...args: [number, [number, number][][], [number, number], number, [number, number][]]) => [number, number][][], Integer.One>(outputValue),
