@@ -1,5 +1,5 @@
 import Extension, { ExtensionConstructor, LiteralType } from 'type-extensions/extension';
-import type { Drop, First, Last, Nil, Optional, OrArray, OrFunction, Take, ValueOf, Zip } from './NumbersTransition.types';
+import type { Drop, First, Last, Mutable, Nil, Optional, OrArray, OrFunction, Take, ValueOf, Zip } from './NumbersTransition.types';
 import { DragAndDropVariableName, Integer, Text, Typeof } from './NumbersTransition.enums';
 
 class BoundProxy<T extends object> implements ProxyHandler<T> {
@@ -111,6 +111,10 @@ export class Struct<T extends object> extends Extension<T> implements ExtensionC
 
   public callOrGet(...args: T extends (...args: infer U) => any ? U : never): (T extends (...args: any[]) => infer U ? U : never) | T {
     return Callable.isType(this.value) ? this.value(...args) : this.value;
+  }
+
+  public clone(): Mutable<T> {
+    return structuredClone<T>(this.value);
   }
 
   public keys(): string[] {

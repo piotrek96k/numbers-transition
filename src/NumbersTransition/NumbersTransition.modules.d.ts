@@ -6,6 +6,7 @@ import type {
   Drop,
   First,
   Last,
+  Mutable,
   Nullable,
   Optional,
   OrArray,
@@ -41,10 +42,11 @@ declare global {
     bind<T>(this: T): T;
     callOrGet<T extends unknown[], U>(this: OrFunction<T, U>, ...args: T): U;
     callOrGet<T extends unknown[], U extends unknown[], V>(this: OrFunction<T, V>, ...args: T | U): V;
+    clone<T>(this: T): Mutable<T>;
     keys(): string[];
     map<T, U>(this: Record<string, T>, mapper: (entry: [string, T]) => [string, U]): Record<string, U>;
     matches<T, U extends T>(this: T, predicate: unknown): this is U;
-    pipe<T, U>(this: T, mapper: (value: T) => U): U;
+    pipe<T, U = T>(this: T, mapper: (value: T) => U): U;
     pipeEach<T, U extends unknown[]>(this: T, ...mappers: { [I in keyof U]: (value: At<[T, ...U], I>) => U[I] }): Last<U>;
     values<T>(this: Record<string, T>): T[];
     values<T, U extends T[]>(this: Record<string, T>): U;

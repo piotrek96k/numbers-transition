@@ -336,9 +336,6 @@ export const useEasingFunctionTypeMapper = (): EasingFunctionTypeMapper =>
 type FixDirection<T extends EasingFunction> = (easingFunction: OrReadOnly<T>) => T;
 
 const useLinearDirection = (animationDirection: AnimationDirection): FixDirection<LinearEasingFunction> => {
-  const copyLinear = (value: OrReadOnly<LinearEasingFunction[number]>): LinearEasingFunction[number] =>
-    Array.isArray<number, OrReadOnly<Tuple<number, Integer.Two | Integer.Three>>>(value) ? [...value] : value;
-
   const reverseLinearTuple = (number: number, index: number, { length, [length - index]: value }: OrReadOnly<number[]>): number =>
     index ? Integer.OneHundred - value : Integer.One - number;
 
@@ -352,14 +349,12 @@ const useLinearDirection = (animationDirection: AnimationDirection): FixDirectio
       : Integer.One - value;
 
   return (easingFunction: OrReadOnly<LinearEasingFunction>): LinearEasingFunction =>
-    easingFunction.map<LinearEasingFunction[number], LinearEasingFunction>(
-      animationDirection === AnimationDirection.Normal ? copyLinear : reverseLinear,
-    );
+    animationDirection === AnimationDirection.Normal
+      ? easingFunction.clone()
+      : easingFunction.map<LinearEasingFunction[number], LinearEasingFunction>(reverseLinear);
 };
 
 const useCubicBezierDirection = (animationDirection: AnimationDirection): FixDirection<CubicBezierEasingFunction> => {
-  const copyCubicBezier = (tuple: OrReadOnly<CubicBezierEasingFunction[number]>): [number, number] => [...tuple];
-
   const reverseCubicBezier = (
     _: OrReadOnly<CubicBezierEasingFunction[number]>,
     index: number,
@@ -367,9 +362,9 @@ const useCubicBezierDirection = (animationDirection: AnimationDirection): FixDir
   ): [number, number] => easingFunction[Integer.One - index].map<number, Integer.Two>((number: number): number => Integer.One - number);
 
   return (easingFunction: OrReadOnly<CubicBezierEasingFunction>): CubicBezierEasingFunction =>
-    easingFunction.map<[number, number], CubicBezierEasingFunction>(
-      animationDirection === AnimationDirection.Normal ? copyCubicBezier : reverseCubicBezier,
-    );
+    animationDirection === AnimationDirection.Normal
+      ? easingFunction.clone()
+      : easingFunction.map<[number, number], CubicBezierEasingFunction>(reverseCubicBezier);
 };
 
 const useStepsDirection = (animationDirection: AnimationDirection): FixDirection<StepsEasingFunction> => {
@@ -381,7 +376,7 @@ const useStepsDirection = (animationDirection: AnimationDirection): FixDirection
 
   return ({ steps, stepPosition }: OrReadOnly<StepsEasingFunction>): StepsEasingFunction => ({
     steps,
-    stepPosition: animationDirection === AnimationDirection.Normal ? stepPosition : reverseStepPosition(stepPosition),
+    stepPosition: animationDirection === AnimationDirection.Normal ? stepPosition : stepPosition.pipe<StepPosition>(reverseStepPosition),
   });
 };
 

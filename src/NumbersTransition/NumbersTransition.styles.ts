@@ -167,7 +167,7 @@ const mapLinear = (value: LinearEasingFunction[number]): string =>
 
 const linear = (linear: LinearEasingFunction): RuleSet<object> => css<object>`linear(${linear.map<string>(mapLinear).join()})`;
 
-const cubicBezier = (bezier: OrReadOnly<CubicBezierEasingFunction>): RuleSet<object> => css<object>`cubic-bezier(${bezier.join()})`;
+const cubicBezier = (bezier: CubicBezierEasingFunction): RuleSet<object> => css<object>`cubic-bezier(${bezier.join()})`;
 
 const steps = ({ steps, stepPosition }: StepsEasingFunction): RuleSet<object> => css<object>`steps(${steps}, ${stepPosition})`;
 
@@ -233,7 +233,11 @@ const properties: Property[] = [
   ...enumProperties.map<Property>(mapEnumProperty<typeof AnimationType | typeof AnimationDirection | typeof AnimationFillMode>),
   ...timeProperties.map<Property>(mapTimeProperty),
   ...integerProperties.map<Property>(mapIntegerProperty),
-  { name: VariableName.AnimationTimingFunction, syntax: CssSyntax.Universal, initialValue: cubicBezier(AnimationTimingFunction.Ease) },
+  {
+    name: VariableName.AnimationTimingFunction,
+    syntax: CssSyntax.Universal,
+    initialValue: cubicBezier(AnimationTimingFunction.Ease.clone()),
+  },
 ];
 
 const cssProperties: RuleSet<object>[] = properties.map<RuleSet<object>>(mapProperty);

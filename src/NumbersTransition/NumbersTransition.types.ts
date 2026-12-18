@@ -30,6 +30,8 @@ export type Nullable<T> = T | null;
 
 export type Maybe<T> = T | Falsy;
 
+export type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
+
 export type ReadOnly<T> = { +readonly [K in keyof T]: ReadOnly<T[K]> };
 
 export type OrReadOnly<T> = T | ReadOnly<T>;
