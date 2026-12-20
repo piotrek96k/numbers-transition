@@ -101,7 +101,7 @@ export type At<T extends unknown[], U extends number | `${number}`> = When<
   [`${Integer.Zero}`, keyof T],
   When<
     [`${U}`, `${Text.Minus}${number}`],
-    Add<T[Key.Length], ParseNumber<`${U}`>> extends infer W extends number ? When<[`${W}`, keyof T], T[W], undefined> : never,
+    Add<T[Key.Length], ParseNumber<`${U}`>> extends infer V extends number ? When<[`${V}`, keyof T], T[V], undefined> : never,
     When<[`${U}`, keyof T], T[ParseNumber<`${U}`>], undefined>
   >,
   Optional<T[number]>
