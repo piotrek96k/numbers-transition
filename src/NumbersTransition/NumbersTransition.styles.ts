@@ -11,7 +11,7 @@ import styled, {
   css,
   keyframes,
 } from 'styled-components';
-import type { Enum, EnumValue, Maybe, Optional, OrArray, OrFunction, OrReadOnly, Remove, Tuple, When } from './NumbersTransition.types';
+import type { Enum, EnumValue, Fn, Maybe, Optional, OrArray, OrFn, OrReadOnly, Remove, Tuple, When } from './NumbersTransition.types';
 import {
   AnimationDirection,
   AnimationFillMode,
@@ -91,7 +91,7 @@ export type EasingFunctions<
   V extends OrReadOnly<CubicBezierEasingFunction>,
   W extends OrReadOnly<StepsEasingFunction>,
   X extends unknown[],
-> = [(easingFunction: U, ...args: X) => T, (easingFunction: V, ...args: X) => T, (easingFunction: W, ...args: X) => T];
+> = [Fn<[U, ...X], T>, Fn<[V, ...X], T>, Fn<[W, ...X], T>];
 
 export type EasingFunctionTypeMapper = <
   T,
@@ -299,10 +299,10 @@ export interface Animation<T extends object, U> {
   progress?: number[];
 }
 
-export type StyleViewFactory<T extends object> = OrFunction<[WithContext<T>], Maybe<CSSProperties>>;
-export type ClassNameViewFactory<T extends object> = OrFunction<[WithContext<T>], Maybe<string>>;
-export type CssViewFactory<T extends object> = OrFunction<[WithContext<T>], Maybe<CssRule<T>>>;
-export type AnimationViewFactory<T extends object, U> = OrFunction<[WithContext<T>], Maybe<Animation<T, U>>>;
+export type StyleViewFactory<T extends object> = OrFn<[WithContext<T>], Maybe<CSSProperties>>;
+export type ClassNameViewFactory<T extends object> = OrFn<[WithContext<T>], Maybe<string>>;
+export type CssViewFactory<T extends object> = OrFn<[WithContext<T>], Maybe<CssRule<T>>>;
+export type AnimationViewFactory<T extends object, U> = OrFn<[WithContext<T>], Maybe<Animation<T, U>>>;
 
 type StyleView<T extends Styled, U extends object> = { [K in `${T}${Capitalize<ViewKey.Style>}`]?: OrArray<StyleViewFactory<U>> };
 type ClassNameView<T extends Styled, U extends object> = {
@@ -336,7 +336,7 @@ type AnimationProps = HorizontalAnimationProps | VerticalAnimationProps;
 type NoThemeHorizontalAnimationProps = Remove<HorizontalAnimationProps, NumbersTransitionTheme>;
 type NoThemeVerticalAnimationProps = Remove<VerticalAnimationProps, NumbersTransitionTheme>;
 
-type AnimationKeyframeMapper<T extends object, U> = (...args: [KeyframeFunction<T, U>, [U, number?], number, [U, number?][]]) => RuleSet<T>;
+type AnimationKeyframeMapper<T extends object, U> = Fn<[KeyframeFunction<T, U>, [U, number?], number, [U, number?][]], RuleSet<T>>;
 
 const animationKeyframeMapper = <T extends object, U>(
   map: KeyframeFunction<T, U>,
@@ -383,8 +383,8 @@ const verticalAnimation: Keyframes = createAnimationKeyframes<object, number>(ve
 
 const animationName = ({ theme: { animationType }, ...restProps }: AnimationProps): Keyframes =>
   [AnimationType.Horizontal, AnimationType.Vertical]
-    .zip<[AnimationType, AnimationType], [(props: AnimationWidthProps) => Keyframes, Keyframes]>(horizontalAnimation, verticalAnimation)
-    .find(([animation]: [AnimationType, OrFunction<[AnimationWidthProps], Keyframes>]): boolean => animation === animationType)!
+    .zip<[AnimationType, AnimationType], [Fn<[AnimationWidthProps], Keyframes>, Keyframes]>(horizontalAnimation, verticalAnimation)
+    .find(([animation]: [AnimationType, OrFn<[AnimationWidthProps], Keyframes>]): boolean => animation === animationType)!
     .last()
     .callOrGet<[NoThemeHorizontalAnimationProps], [NoThemeVerticalAnimationProps], Keyframes>(restProps);
 
@@ -397,13 +397,11 @@ const animation: RuleSet<AnimationProps> = css<AnimationProps>`
   animation-iteration-count: ${Integer.One};
 `;
 
-type ViewFactoryMapper<T extends Styled, U extends object, V> = (
-  ...args: [Props<T, U, V>, Optional<OrFunction<[WithContext<U>], Maybe<V>>>]
-) => Maybe<V>;
+type ViewFactoryMapper<T extends Styled, U extends object, V> = Fn<[Props<T, U, V>, Optional<OrFn<[WithContext<U>], Maybe<V>>>], Maybe<V>>;
 
 const viewFactoryMapper = <T extends Styled, U extends object, V>(
   props: Props<T, U, V>,
-  value?: OrFunction<[WithContext<U>], Maybe<V>>,
+  value?: OrFn<[WithContext<U>], Maybe<V>>,
 ): Maybe<V> => value?.callOrGet<[WithContext<U>], Maybe<V>>(props);
 
 const reduceStyles = (accumulator: CSSProperties, currentStyle: Maybe<CSSProperties>): CSSProperties => ({
@@ -443,7 +441,7 @@ const reduceAnimationsKeyframes = (previous: RuleSet<object>, current: RuleSet<o
 `;
 
 const createOptionalAnimation = ({ self, length }: Keyframes[]): Optional<RuleSet<object>> =>
-  css.bindWhen<(styles: Styles<object>, ...inter: Interpolation<object>[]) => RuleSet<object>>(length)`
+  css.bindWhen<Fn<[Styles<object>, ...Interpolation<object>[]], RuleSet<object>>>(length)`
     animation-name: ${length && self.reduce<RuleSet<object>>(reduceAnimationsKeyframes)};
   `;
 
@@ -473,7 +471,7 @@ interface VisibilityProps {
 }
 
 const visibility = ({ visible = true }: VisibilityProps): Optional<RuleSet<object>> =>
-  css.bindWhen<(styles: Styles<object>, ...inter: Interpolation<object>[]) => RuleSet<object>>(!visible)`
+  css.bindWhen<Fn<[Styles<object>, ...Interpolation<object>[]], RuleSet<object>>>(!visible)`
     color: ${Color.Transparent};
   `;
 

@@ -5,6 +5,7 @@ import { RuleSet, css } from 'styled-components';
 import type {
   EnumType,
   EnumValue,
+  Fn,
   Maybe,
   Nullable,
   Optional,
@@ -287,7 +288,7 @@ const verticalRotateAnimationFactory: AnimationViewFactory<object, number> = ({
   columnLength! > Integer.One && {
     keyframeFunction: rotateKeyframeFunction,
     keyframes: getVerticalRotateKeyframes(restTheme).mapEach<number>(
-      mapVerticalRotateKeyframes.bindArgs<(...args: [Remove<NumbersTransitionTheme, AnimationType>, number]) => number, Integer.One>({
+      mapVerticalRotateKeyframes.bindArgs<Fn<[Remove<NumbersTransitionTheme, AnimationType>, number], number>, Integer.One>({
         ...restTheme,
         columnLength,
       }),
@@ -328,7 +329,7 @@ export const RotateAnimation: Story<object, unknown, object, unknown, object, nu
 
 type DragAndDropElementsTuple = [string[], HTMLElement[], DOMRect[], number[], number[], number[]];
 
-type DragAndDropUpdateTransform = (...args: [(index: number) => number, HTMLElement, number?]) => void;
+type DragAndDropUpdateTransform = Fn<[Fn<[number], number>, HTMLElement, number?], void>;
 
 interface DragAndDropContainerProps {
   onAnimationEndCapture: () => void;
@@ -386,8 +387,8 @@ const DragAndDropDigits = (props: DragAndDropDigitsProps): ReactNode => {
   const dragIndex: RefObject<number> = useRef<number>(Integer.Zero);
   const startOffset: RefObject<number> = useRef<number>(Integer.Zero);
 
-  const updateTransform = useCallback<(transform: (index: number) => number, element: HTMLElement, index?: number) => void>(
-    (transform: (index: number) => number, { style }: HTMLElement, index: number = Integer.Zero): void =>
+  const updateTransform = useCallback<DragAndDropUpdateTransform>(
+    (transform: Fn<[number], number>, { style }: HTMLElement, index: number = Integer.Zero): void =>
       style.setProperty(DragAndDropVariableName.Transform, `${transform(index)}${CssUnit.Pixel}`),
     [],
   );
@@ -481,9 +482,9 @@ const DragAndDropDigits = (props: DragAndDropDigitsProps): ReactNode => {
 
     const getTransform = (index: number): number =>
       [index < dragIdx, index > dragIdx]
-        .zip<[boolean, boolean], Tuple<(index: number) => number, Integer.Two>>(getPreviousDigitTransform, getNextDigitTransform)
+        .zip<[boolean, boolean], Tuple<Fn<[number], number>, Integer.Two>>(getPreviousDigitTransform, getNextDigitTransform)
         .findMap<number>(
-          ([condition, transform]: [boolean, (index: number) => number]): Optional<number> => (condition ? transform(index) : undefined),
+          ([condition, transform]: [boolean, Fn<[number], number>]): Optional<number> => (condition ? transform(index) : undefined),
           dragOffset,
         );
 
@@ -522,19 +523,16 @@ const DragAndDropDigits = (props: DragAndDropDigitsProps): ReactNode => {
       ? undefined
       : digits.map<string>(({ textContent }: HTMLElement): string => textContent);
 
+    // prettier-ignore
     [
-      (): void =>
-        currentTarget.pipe<HTMLElement, void>(
-          updateTransform.bindArgs<DragAndDropUpdateTransform, Integer.One>((): number => newValueValidTransform),
-        ),
-      (): void =>
-        digits.forEach(updateTransform.bindArgs<DragAndDropUpdateTransform, Integer.One>((index: number): number => transforms[index])),
+      (): void => currentTarget.pipe<HTMLElement, void>(updateTransform.bindArgs<DragAndDropUpdateTransform, Integer.One>((): number => newValueValidTransform)),
+      (): void => digits.forEach(updateTransform.bindArgs<DragAndDropUpdateTransform, Integer.One>((index: number): number => transforms[index])),
     ]
       .zip<[() => void, () => void], [boolean, boolean]>(isNewValueValid, true)
       .findMap<() => void>(([callback, condition]: [() => void, boolean]): Optional<() => void> => (condition ? callback : undefined))!
       .call<undefined, [], void>(undefined);
 
-    scheduleUpdate.invokeWhen<(value: string) => NodeJS.Timeout>(
+    scheduleUpdate.invokeWhen<Fn<[string], NodeJS.Timeout>>(
       (previousDigits ?? reorderedDigits).some((digit: string, idx: number): boolean => digit !== unorderedDigits[idx]),
       previousDigits?.pipe<string>(readValue) ?? newValue,
     );
@@ -571,10 +569,10 @@ const DragAndDropDigits = (props: DragAndDropDigitsProps): ReactNode => {
     css: dragAndDropDigitCssFactory,
     viewProps: {
       isDragging: activePointer !== null,
-      onPointerDown: onPointerDown.bindWhen<(event: PointerEvent<HTMLElement>) => void>(activePointer === null),
-      onPointerMove: onPointerMove.bindWhen<(event: PointerEvent<HTMLElement>) => void>(isActivePointer),
-      onPointerUp: onPointerUp.bindWhen<(event: PointerEvent<HTMLElement>) => void>(isActivePointer),
-      onPointerCancel: onPointerCancel.bindWhen<(event: PointerEvent<HTMLElement>) => void>(isActivePointer),
+      onPointerDown: onPointerDown.bindWhen<Fn<[PointerEvent<HTMLElement>], void>>(activePointer === null),
+      onPointerMove: onPointerMove.bindWhen<Fn<[PointerEvent<HTMLElement>], void>>(isActivePointer),
+      onPointerUp: onPointerUp.bindWhen<Fn<[PointerEvent<HTMLElement>], void>>(isActivePointer),
+      onPointerCancel: onPointerCancel.bindWhen<Fn<[PointerEvent<HTMLElement>], void>>(isActivePointer),
     },
   };
 

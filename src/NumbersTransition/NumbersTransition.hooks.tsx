@@ -14,10 +14,11 @@ import type {
 import type {
   Assert,
   BigDecimal,
+  Fn,
   Nullable,
   Optional,
   OrArray,
-  OrFunction,
+  OrFn,
   OrReadOnly,
   ReactElement,
   ReactNode,
@@ -588,7 +589,7 @@ interface UseNumberOfDigitGroupSeparatorsOptions {
 }
 
 // prettier-ignore
-const useNumberOfDigitGroupSeparators = ({ precision, digitGroupSeparator }: UseNumberOfDigitGroupSeparatorsOptions): ((numberOfDigits: number) => number) =>
+const useNumberOfDigitGroupSeparators = ({ precision, digitGroupSeparator }: UseNumberOfDigitGroupSeparatorsOptions): Fn<[number], number> =>
   (numberOfDigits: number): number => [numberOfDigits - Math.max(precision, Integer.Zero), Math.max(precision, Integer.Zero)]
     .when(digitGroupSeparator !== DigitGroupSeparatorCharacter.None)
     .map<number>((quantity: number): number => Math.trunc((quantity - Integer.One) / Integer.Three))
@@ -780,9 +781,9 @@ const useLinearSolver = (): Solve<LinearEasingFunction> => {
 
   const fillProgressInput = (index: number, array: OrArray<number>[]): number =>
     [
-      array.findLastIndex(findPrevious.bindArgs<(...args: [number, OrArray<number>, number]) => boolean, Integer.One>(index)),
-      array.findIndex(findNext.bindArgs<(...args: [number, OrArray<number>, number]) => boolean, Integer.One>(index)),
-    ].reduce(calculateProgressInput.bindArgs<(...args: [number, OrArray<number>[], number, number]) => number, Integer.Two>(index, array));
+      array.findLastIndex(findPrevious.bindArgs<Fn<[number, OrArray<number>, number], boolean>, Integer.One>(index)),
+      array.findIndex(findNext.bindArgs<Fn<[number, OrArray<number>, number], boolean>, Integer.One>(index)),
+    ].reduce(calculateProgressInput.bindArgs<Fn<[number, OrArray<number>[], number, number], number>, Integer.Two>(index, array));
 
   const normalizePoints = ([first, second, third]: number[]): [number, number][] => [
     [first, second / Integer.OneHundred],
@@ -803,7 +804,7 @@ const useLinearSolver = (): Solve<LinearEasingFunction> => {
   const findIntervals = (out: number, accumulator: [number, number][][], _: [number, number], index: number, array: [number, number][]): [number, number][][] => [
     ...accumulator,
     ...[[array[index - Integer.One], array[index]]].filter(
-      filterInterval.bindArgs<(...args: [number, number, [number, number][]]) => unknown, Integer.Two>(out, index),
+      filterInterval.bindArgs<Fn<[number, number, [number, number][]], unknown>, Integer.Two>(out, index),
     ),
   ];
 
@@ -817,10 +818,10 @@ const useLinearSolver = (): Solve<LinearEasingFunction> => {
     [[easingFunction.first(), Integer.Zero], ...easingFunction.slice(Integer.One, Integer.MinusOne), [easingFunction.last(), Integer.OneHundred]]
       .flatMap<[number, number]>(normalize)
       .reduce<[number, number][][], [[number, number], [number, number]][]>(
-        findIntervals.bindArgs<(...args: [number, [number, number][][], [number, number], number, [number, number][]]) => [number, number][][], Integer.One>(outputValue),
+        findIntervals.bindArgs<Fn<[number, [number, number][][], [number, number], number, [number, number][]], [number, number][][]>, Integer.One>(outputValue),
         [],
       )
-      .map<number>(findSolutions.bindArgs<(...args: [number, [[number, number], [number, number]]]) => number, Integer.One>(outputValue));
+      .map<number>(findSolutions.bindArgs<Fn<[number, [[number, number], [number, number]]], number>, Integer.One>(outputValue));
 };
 
 const useCubicBezierSolver = (): Solve<CubicBezierEasingFunction> => {
@@ -908,12 +909,12 @@ const useCubicBezierSolver = (): Solve<CubicBezierEasingFunction> => {
       (disc: number): boolean => disc > Integer.Zero,
       (disc: number): boolean => disc < Integer.Zero,
     ]
-      .zip<Tuple<(disc: number) => boolean, Integer.Three>, Tuple<(...args: [Tuple<number, Integer.Four>, [number, number], number]) => number[], Integer.Three>>(
+      .zip<Tuple<Fn<[number], boolean>, Integer.Three>, Tuple<Fn<[Tuple<number, Integer.Four>, [number, number], number], number[]>, Integer.Three>>(
         solveForRepeatedRoots, 
         solveForOneRoot, 
         solveForThreeRoots,
       )
-      .find(([condition]: [(disc: number) => boolean, (...args: [Tuple<number, Integer.Four>, [number, number], number]) => number[]]): boolean => condition(discriminant))!
+      .find(([condition]: [Fn<[number], boolean>, Fn<[Tuple<number, Integer.Four>, [number, number], number], number[]>]): boolean => condition(discriminant))!
       .last()
       .call<undefined, [Tuple<number, Integer.Four>, [number, number], number], number[]>(undefined, coefficients, depressedCoefficients, discriminant);
 
@@ -921,7 +922,7 @@ const useCubicBezierSolver = (): Solve<CubicBezierEasingFunction> => {
   const solve = (outputValue: number, [xAxisPoints, yAxisPoints]: CubicBezierEasingFunction): number[] =>
     yAxisPoints
       .pipeEach<[Tuple<number, Integer.Four>, [Tuple<number, Integer.Four>, [number, number]], [Tuple<number, Integer.Four>, [number, number], number], number[]]>(
-        calculateCubicCoefficients.bindArgs<(...args: [number, [number, number]]) => Tuple<number, Integer.Four>, Integer.One>(outputValue),
+        calculateCubicCoefficients.bindArgs<Fn<[number, [number, number]], Tuple<number, Integer.Four>>, Integer.One>(outputValue),
         calculateDepressedCoefficients,
         calculateDiscriminant,
         solveCubicBezier,
@@ -930,12 +931,12 @@ const useCubicBezierSolver = (): Solve<CubicBezierEasingFunction> => {
       .filter((solution: number): boolean => solution >= Integer.Zero && solution <= Integer.One)
       .sort(Number.subtract)
       .filter((_: number, index: number, { length }: number[]): boolean => !index || length !== Integer.Two)
-      .map<number>(cubicBezierFunction.bindArgs<(...args: [[number, number], number]) => number, Integer.One>(xAxisPoints));
+      .map<number>(cubicBezierFunction.bindArgs<Fn<[[number, number], number], number>, Integer.One>(xAxisPoints));
 
   return (easingFunction: CubicBezierEasingFunction, outputValue: number): number[] =>
     easingFunction
       .map<[number, number], CubicBezierEasingFunction>(mapControlPoints)
-      .pipe<number[]>(solve.bindArgs<(...args: [number, CubicBezierEasingFunction]) => number[], Integer.One>(outputValue));
+      .pipe<number[]>(solve.bindArgs<Fn<[number, CubicBezierEasingFunction], number[]>, Integer.One>(outputValue));
 };
 
 // prettier-ignore
@@ -985,7 +986,7 @@ export const useNegativeElementAnimationTimingFunction = (
     ]);
 
   const flatMapToLinear = (values: number[], index: number): [number, number][] =>
-    values.flatMap<[number, number]>(mapToLinear.bindArgs<(...args: [number, number, number]) => [number, number][], Integer.One>(index));
+    values.flatMap<[number, number]>(mapToLinear.bindArgs<Fn<[number, number, number], [number, number][]>, Integer.One>(index));
 
   const points: [number, number][] = [self.lastIndexOf(true), self.indexOf(false)]
     .when(negativeCharacterAnimationMode === NegativeCharacterAnimationMode.Single)
@@ -1069,7 +1070,7 @@ export const useHorizontalAnimationWidths = (options: UseHorizontalAnimationWidt
     Number(precision > Integer.Zero),
   ].reduce(Number.subtract);
 
-  const calculateElementWidth = useCallback<(element: HTMLElement) => number>(
+  const calculateElementWidth = useCallback<Fn<[HTMLElement], number>>(
     ({
       computedStyle: { boxSizing, width, paddingLeft, paddingRight, borderLeftWidth, borderRightWidth, marginLeft, marginRight },
     }: HTMLElement): number =>
@@ -1142,7 +1143,7 @@ export const useVerticalAnimationDigits = (options: UseVerticalAnimationDigitsOp
   const generateValues = ([start, end]: [bigint, bigint], index: number): number[] =>
     Array.range(incrementThreshold + numberOfDigitsIncrease * index)
       .mapEach<[bigint, bigint, number]>(
-        calculate.bindArgs<(...args: [bigint, bigint, number, number, number[]]) => bigint, Integer.Two>(start, end),
+        calculate.bindArgs<Fn<[bigint, bigint, number, number, number[]], bigint>, Integer.Two>(start, end),
         round,
         ({ digit }: bigint): number => digit,
       )
@@ -1172,10 +1173,7 @@ type FunctionalComponent<T extends object> = (T extends object ? FC<ComponentPro
 export type ElementKeyMapper<T extends ReactNode> = (child: T, index: number, children: T[]) => ReactElement;
 
 export const useElementKeyMapper =
-  <T extends ReactNode, U extends object>(
-    Component: FunctionalComponent<U>,
-    props?: OrFunction<[T, number, T[]], U>,
-  ): ElementKeyMapper<T> =>
+  <T extends ReactNode, U extends object>(Component: FunctionalComponent<U>, props?: OrFn<[T, number, T[]], U>): ElementKeyMapper<T> =>
   (child: T, index: number, { self, length }: T[]): ReactElement => (
     <Component
       key={`${Component.toString()}${`${index + Integer.One}`.padStart(`${length}`.length, `${Integer.Zero}`)}`}

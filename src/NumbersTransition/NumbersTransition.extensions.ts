@@ -1,5 +1,5 @@
 import Extension, { ExtensionConstructor, LiteralType } from 'type-extensions/extension';
-import type { Drop, First, Last, Mutable, Nil, Optional, OrArray, OrFunction, Take, ValueOf, Zip } from './NumbersTransition.types';
+import type { Drop, First, Fn, Last, Mutable, Nil, Optional, OrArray, OrFn, Take, ValueOf, Zip } from './NumbersTransition.types';
 import { DragAndDropVariableName, Integer, Text, Typeof } from './NumbersTransition.enums';
 
 class BoundProxy<T extends object> implements ProxyHandler<T> {
@@ -109,7 +109,7 @@ export class Struct<T extends object> extends Extension<T> implements ExtensionC
     return BoundProxy.newInstance<T>(this.value);
   }
 
-  public callOrGet(...args: T extends (...args: infer U) => any ? U : never): (T extends (...args: any[]) => infer U ? U : never) | T {
+  public callOrGet(...args: T extends Fn<infer U, any> ? U : never): (T extends Fn<any[], infer U> ? U : never) | T {
     return Callable.isType(this.value) ? this.value(...args) : this.value;
   }
 
@@ -121,7 +121,7 @@ export class Struct<T extends object> extends Extension<T> implements ExtensionC
     return Object.keys(this.value);
   }
 
-  public map<U>(mapper: (entry: [string, ValueOf<T>]) => [string, U]): Record<string, U> {
+  public map<U>(mapper: Fn<[[string, ValueOf<T>]], [string, U]>): Record<string, U> {
     return Object.fromEntries<U>(Object.entries<any>(this.value).map<[string, U]>(mapper));
   }
 
@@ -129,12 +129,12 @@ export class Struct<T extends object> extends Extension<T> implements ExtensionC
     return !!predicate;
   }
 
-  public pipe<U>(mapper: (value: T) => U): U {
+  public pipe<U>(mapper: Fn<[T], U>): U {
     return mapper(this.value);
   }
 
-  public pipeEach(...mappers: ((value: T) => T)[]): T {
-    return mappers.reduce<T>((value: T, mapper: (value: T) => T): T => mapper(value), this.value);
+  public pipeEach(...mappers: Fn<[T], T>[]): T {
+    return mappers.reduce<T>((value: T, mapper: Fn<[T], T>): T => mapper(value), this.value);
   }
 
   public values(): ValueOf<T>[] {
@@ -200,13 +200,13 @@ export class List<T> extends Extension<T[]> implements ExtensionConstructor<T[],
     return this.value.length === length && this.value.every((value: T, index: number): boolean => value === array[index]);
   }
 
-  public filterEach(...predicates: ((value: T, index: number, array: T[]) => unknown)[]): T[] {
-    return predicates.reduce<T[]>((array: T[], predicate: (value: T, index: number, array: T[]) => unknown): T[] => array.filter(predicate), this.value);
+  public filterEach(...predicates: Fn<[T, number, T[]], unknown>[]): T[] {
+    return predicates.reduce<T[]>((array: T[], predicate: Fn<[T, number, T[]], unknown>): T[] => array.filter(predicate), this.value);
   }
 
-  public findMap<U>(mapper: (value: T, index: number, array: T[]) => Optional<U>, fallback?: U): Optional<U> {
+  public findMap<U>(mapper: Fn<[T, number, T[]], Optional<U>>, fallback?: U): Optional<U> {
     let result: Optional<U>;
-    this.value.find((...args: [value: T, index: number, array: T[]]): unknown => (result = mapper(...args)) !== undefined);
+    this.value.find((...args: [T, number, T[]]): unknown => (result = mapper(...args)) !== undefined);
     return result ?? fallback;
   }
 
@@ -226,8 +226,8 @@ export class List<T> extends Extension<T[]> implements ExtensionConstructor<T[],
     return this.value[this.value.length - Integer.One];
   }
 
-  public mapEach(...mappers: ((value: T, index: number, array: T[]) => T)[]): T[] {
-    return mappers.reduce<T[]>((array: T[], mapper: (value: T, index: number, array: T[]) => T): T[] => array.map<T>(mapper), this.value);
+  public mapEach(...mappers: Fn<[T, number, T[]], T>[]): T[] {
+    return mappers.reduce<T[]>((array: T[], mapper: Fn<[T, number, T[]], T>): T[] => array.map<T>(mapper), this.value);
   }
 
   public when(predicate: unknown): T[] {
@@ -242,15 +242,15 @@ export class List<T> extends Extension<T[]> implements ExtensionConstructor<T[],
   }
 }
 
-export class Callable<T extends (...args: any[]) => any> extends Extension<T> implements ExtensionConstructor<T, typeof Callable<T>> {
+export class Callable<T extends Fn<any[], any>> extends Extension<T> implements ExtensionConstructor<T, typeof Callable<T>> {
   public static readonly type: FunctionConstructor = Function;
   public static readonly literalType: LiteralType[] = [LiteralType.Function];
 
-  public static isType(value: unknown): value is (...args: any[]) => any {
+  public static isType(value: unknown): value is Fn<any[], any> {
     return typeof value === Typeof.Function;
   }
 
-  public static call<T extends (...args: any[]) => any>(callback: T, ...args: Parameters<T>): ReturnType<T> {
+  public static call<T extends Fn<any[], any>>(callback: T, ...args: Parameters<T>): ReturnType<T> {
     return callback(...args);
   }
 
@@ -259,24 +259,24 @@ export class Callable<T extends (...args: any[]) => any> extends Extension<T> im
     return BoundProxy.of<T, Callable<T>>(this);
   }
 
-  public bindArgs<U extends number>(...outerArgs: Take<Parameters<T>, U>): (...innerArgs: Drop<Parameters<T>, U>) => ReturnType<T> {
+  public bindArgs<U extends number>(...outerArgs: Take<Parameters<T>, U>): Fn<Drop<Parameters<T>, U>, ReturnType<T>> {
     return (...innerArgs: Drop<Parameters<T>, U>): ReturnType<T> => this.value(...outerArgs, ...innerArgs);
   }
 
-  public bindWhen(condition: OrFunction<Parameters<T>, any>): (...args: Parameters<T>) => Optional<ReturnType<T>> {
+  public bindWhen(condition: OrFn<Parameters<T>, any>): Fn<Parameters<T>, Optional<ReturnType<T>>> {
     return (...args: Parameters<T>): Optional<ReturnType<T>> => this.callWhen(condition, ...args);
   }
 
-  public callWhen(condition: OrFunction<Parameters<T>, any>, ...args: Parameters<T>): Optional<ReturnType<T>> {
-    return new Struct<OrFunction<Parameters<T>, any>>(condition).callOrGet(...args) ? this.value(...args) : undefined;
+  public callWhen(condition: OrFn<Parameters<T>, any>, ...args: Parameters<T>): Optional<ReturnType<T>> {
+    return new Struct<OrFn<Parameters<T>, any>>(condition).callOrGet(...args) ? this.value(...args) : undefined;
   }
 
-  public invokeWhen(condition: OrFunction<Parameters<T>, any>, ...args: Parameters<T>): void {
+  public invokeWhen(condition: OrFn<Parameters<T>, any>, ...args: Parameters<T>): void {
     this.callWhen(condition, ...args);
   }
 
-  public splitArgs<U extends number>(index: U): (...outerArgs: [...Take<Parameters<T>, U>, ...unknown[]]) => (...innerArgs: Drop<Parameters<T>, U>) => ReturnType<T> {
-    return (...outerArgs: [...Take<Parameters<T>, U>, ...unknown[]]): ((...innerArgs: Drop<Parameters<T>, U>) => ReturnType<T>) =>
+  public splitArgs<U extends number>(index: U): Fn<[...Take<Parameters<T>, U>, ...unknown[]], Fn<Drop<Parameters<T>, U>, ReturnType<T>>> {
+    return (...outerArgs: [...Take<Parameters<T>, U>, ...unknown[]]): Fn<Drop<Parameters<T>, U>, ReturnType<T>> =>
       this.bindArgs<U>(...outerArgs.slice<Integer.Zero, U, Take<Parameters<T>, U>>(Integer.Zero, index));
   }
 }

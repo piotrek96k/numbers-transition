@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react';
 import { ThemeProvider, ThemeProviderProps, useTheme } from 'styled-components';
-import type { Nullable, Optional, OrArray, OrFunction, ReactElement, ReactNode, ReactState, Tuple } from './NumbersTransition.types';
+import type { Fn, Nullable, Optional, OrArray, OrFn, ReactElement, ReactNode, ReactState, Tuple } from './NumbersTransition.types';
 import {
   AnimationDirection,
   AnimationId,
@@ -79,7 +79,7 @@ export const Show: FC<ShowProps> = ({ children, condition }: ShowProps): ReactNo
 
 interface EncloseProps<T extends ReactNode> {
   children: T;
-  condition?: OrFunction<[T], boolean>;
+  condition?: OrFn<[children: T], boolean>;
   enclose?: (children: T) => ReactNode;
 }
 
@@ -104,7 +104,7 @@ const Defer: FC<DeferProps> = (props: DeferProps): ReactNode => {
 
   const [mountedElements, setMountedElements]: ReactState<number> = useState<number>(renderBatchSize);
 
-  const countAggregatedSums = useCallback<(sums: number[], child: ReactElement) => number[]>(
+  const countAggregatedSums = useCallback<Fn<[number[], ReactElement], number[]>>(
     (sums: number[], child: ReactElement): number[] => [...sums, (sums.last() ?? Integer.Zero) + countElements(child)],
     [countElements],
   );
@@ -700,16 +700,16 @@ export const VerticalAnimationElement = <
   const onElementMountCondition = ({ props: { children } }: ReactElement): boolean => Array.isArray<ReactNode>(children);
 
   const onElementMountEnclose = <T extends unknown[]>(
-    factory: (...args: [ReactNode[], ...T]) => ReactNode,
+    factory: Fn<[ReactNode[], ...T], ReactNode>,
     args: T,
     { props: { children } }: ReactElement,
   ): ReactNode => factory(Array.toArray<ReactNode>(children), ...args);
 
   // prettier-ignore
-  const onElementMount = <T extends unknown[] = []>(factory: (...args: [ReactNode[], ...T]) => ReactNode, child: ReactElement, index: number, ...args: T): ReactNode => (
+  const onElementMount = <T extends unknown[] = []>(factory: Fn<[ReactNode[], ...T], ReactNode>, child: ReactElement, index: number, ...args: T): ReactNode => (
     <Enclose<ReactElement>
       condition={onElementMountCondition}
-      enclose={onElementMountEnclose.bindArgs<(...args: [(...args: [ReactNode[], ...T]) => ReactNode, T, ReactElement]) => ReactNode, Integer.Two>(factory, args)}
+      enclose={onElementMountEnclose.bindArgs<Fn<[Fn<[ReactNode[], ...T], ReactNode>, T, ReactElement], ReactNode>, Integer.Two>(factory, args)}
     >
       {(index + Number(renderNegativeElement)) % Integer.Two ? getLastNestedElement(child) : child}
     </Enclose>
@@ -729,18 +729,18 @@ export const VerticalAnimationElement = <
   const onAfterMountMapper = (at: number, child?: ReactElement): ReactNode => Array.toArray<ReactNode>(child?.props.children).at(at);
 
   const onAfterMountReducer = (
-    accumulatedCallback: (child?: ReactElement) => ReactNode,
-    callback: (child?: ReactElement) => ReactNode,
+    accumulatedCallback: Fn<[ReactElement?], ReactNode>,
+    callback: Fn<[ReactElement?], ReactNode>,
     child?: ReactElement,
   ): ReactNode => callback(getLastNestedOptionalElement(accumulatedCallback(child)));
 
   // prettier-ignore
-  const onAfterMountFunction: (child?: ReactElement) => ReactNode = [
+  const onAfterMountFunction: Fn<[ReactElement?], ReactNode> = [
     Integer.One,
     animationDirection === AnimationDirection.Normal ? Integer.Zero : Integer.MinusOne,
   ]
-    .map<(child?: ReactElement) => ReactNode>(onAfterMountMapper.splitArgs<(...args: [number, ReactElement?]) => ReactNode, Integer.One>(Integer.One))
-    .reduce(onAfterMountReducer.splitArgs<(...args: [...Tuple<(child?: ReactElement) => ReactNode, Integer.Two>, ReactElement?]) => ReactNode, Integer.Two>(Integer.Two));
+    .map<Fn<[ReactElement?], ReactNode>>(onAfterMountMapper.splitArgs<Fn<[number, ReactElement?], ReactNode>, Integer.One>(Integer.One))
+    .reduce(onAfterMountReducer.splitArgs<Fn<[...Tuple<Fn<[ReactElement?], ReactNode>, Integer.Two>, ReactElement?], ReactNode>, Integer.Two>(Integer.Two));
 
   const onAfterMount = (child: ReactElement, index: number): ReactNode => (
     <Conditional condition={!index && child === getLastNestedElement(child)}>
@@ -754,8 +754,8 @@ export const VerticalAnimationElement = <
     <Defer
       renderBatchSize={renderBatchSize}
       countElements={countElements}
-      onBeforeMount={onElementMount.bindArgs<(...args: [(children: ReactNode[]) => ReactNode, ReactElement, number]) => ReactNode, Integer.One>(onBeforeElementMount)}
-      onPartialMount={onElementMount.bindArgs<(...args: [(...args: [ReactNode[], number]) => ReactNode, ReactElement, number, number]) => ReactNode, Integer.One>(onPartialElementMount)}
+      onBeforeMount={onElementMount.bindArgs<Fn<[Fn<[ReactNode[]], ReactNode>, ReactElement, number], ReactNode>, Integer.One>(onBeforeElementMount)}
+      onPartialMount={onElementMount.bindArgs<Fn<[Fn<[ReactNode[], number], ReactNode>, ReactElement, number, number], ReactNode>, Integer.One>(onPartialElementMount)}
       {...(optimizationStrategy === OptimizationStrategy.Batch && { onAfterMount })}
     >
       {children}

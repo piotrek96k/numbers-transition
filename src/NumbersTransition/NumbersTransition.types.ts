@@ -38,7 +38,9 @@ export type OrReadOnly<T> = T | ReadOnly<T>;
 
 export type OrArray<T> = T | T[];
 
-export type OrFunction<T extends unknown[], U> = ((...args: T) => U) | U;
+export type Fn<T extends unknown[], U> = (...args: T) => U;
+
+export type OrFn<T extends unknown[], U = void> = Fn<T, U> | U;
 
 // Type Logic
 export type Assert<T, U> = T extends infer V extends U ? V : never;

@@ -5,12 +5,13 @@ import type {
   At,
   Drop,
   First,
+  Fn,
   Last,
   Mutable,
   Nullable,
   Optional,
   OrArray,
-  OrFunction,
+  OrFn,
   OrReadOnly,
   ReactElement,
   ReactNode,
@@ -40,14 +41,14 @@ declare global {
 
   interface Object {
     bind<T>(this: T): T;
-    callOrGet<T extends unknown[], U>(this: OrFunction<T, U>, ...args: T): U;
-    callOrGet<T extends unknown[], U extends unknown[], V>(this: OrFunction<T, V>, ...args: T | U): V;
+    callOrGet<T extends unknown[], U>(this: OrFn<T, U>, ...args: T): U;
+    callOrGet<T extends unknown[], U extends unknown[], V>(this: OrFn<T, V>, ...args: T | U): V;
     clone<T>(this: T): Mutable<T>;
     keys(): string[];
-    map<T, U>(this: Record<string, T>, mapper: (entry: [string, T]) => [string, U]): Record<string, U>;
+    map<T, U>(this: Record<string, T>, mapper: Fn<[[string, T]], [string, U]>): Record<string, U>;
     matches<T, U extends T>(this: T, predicate: unknown): this is U;
-    pipe<T, U = T>(this: T, mapper: (value: T) => U): U;
-    pipeEach<T, U extends unknown[]>(this: T, ...mappers: { [I in keyof U]: (value: At<[T, ...U], I>) => U[I] }): Last<U>;
+    pipe<T, U = T>(this: T, mapper: Fn<[T], U>): U;
+    pipeEach<T, U extends unknown[]>(this: T, ...mappers: { [I in keyof U]: Fn<[At<[T, ...U], I>], U[I]> }): Last<U>;
     values<T>(this: Record<string, T>): T[];
     values<T, U extends T[]>(this: Record<string, T>): U;
   }
@@ -71,31 +72,31 @@ declare global {
     at<U extends number>(index: U): At<this, U>;
     collapse(): string;
     equals<U extends T>(array: U[]): boolean;
-    filterEach(...predicates: ((value: T, index: number, array: T[]) => unknown)[]): T[];
-    findMap<U>(mapper: (value: T, index: number, array: T[]) => Optional<U>): Optional<U>;
-    findMap<U>(mapper: (value: T, index: number, array: T[]) => Optional<U>, fallback: U): U;
+    filterEach(...predicates: Fn<[T, number, T[]], unknown>[]): T[];
+    findMap<U>(mapper: Fn<[T, number, T[]], Optional<U>>): Optional<U>;
+    findMap<U>(mapper: Fn<[T, number, T[]], Optional<U>>, fallback: U): U;
     first(): First<this>;
     insert(index: number, value: T): T[];
     intersects(array: T[]): boolean;
     last(): Last<this>;
-    map<U>(callback: (value: T, index: number, array: T[]) => U, thisArg?: unknown): { [I in keyof this]: U };
-    map<U, V extends number | U[]>(callback: (value: T, index: number, array: T[]) => U, thisArg?: unknown): V extends number ? Tuple<U, V> : V;
-    mapEach(...mappers: ((value: T, index: number, array: T[]) => T)[]): T[];
-    mapEach<U>(...mappers: [(value: T, index: number, array: T[]) => U, ...((vale: U, index: number, array: U[]) => U)[]]): U[];
+    map<U>(callback: Fn<[T, number, T[]], U>, thisArg?: unknown): { [I in keyof this]: U };
+    map<U, V extends number | U[]>(callback: Fn<[T, number, T[]], U>, thisArg?: unknown): V extends number ? Tuple<U, V> : V;
+    mapEach(...mappers: Fn<[T, number, T[]], T>[]): T[];
+    mapEach<U>(...mappers: [Fn<[T, number, T[]], U>, ...Fn<[U, number, U[]], U>[]]): U[];
     mapEach<U extends unknown[], V extends { [I in keyof U]: U[I][] } = { [I in keyof U]: U[I][] }>(
-      ...mappers: { [I in keyof U]: (value: Assert<At<[this, ...V], I>, unknown[]>[number], index: number, array: At<[this, ...V], I>) => U[I] }
+      ...mappers: { [I in keyof U]: Fn<[Assert<At<[this, ...V], I>, unknown[]>[number], number, At<[this, ...V], I>], U[I]> }
     ): Last<V>;
     mapEach<
       U extends unknown[],
       V extends number | { [I in keyof U]: U[I][] },
       W extends { [I in keyof U]: U[I][] } = { [I in keyof U]: V extends number ? Tuple<U[I], V> : U[I][] },
     >(
-      ...mappers: { [I in keyof U]: (value: Assert<At<[this, ...W], I>, unknown[]>[number], index: number, array: At<[this, ...W], I>) => U[I] }
+      ...mappers: { [I in keyof U]: Fn<[Assert<At<[this, ...W], I>, unknown[]>[number], number, At<[this, ...W], I>], U[I]> }
     ): Last<W>;
-    pipe<U>(mapper: (array: this) => U): U;
-    pipeEach<U extends unknown[]>(...mappers: { [I in keyof U]: (value: At<[this, ...U], I>) => U[I] }): Last<U>;
-    reduce<U = T>(callback: (acc: U, curr: U, index: number, array: U[]) => U): T extends U ? U : never;
-    reduce<U extends unknown[], V extends number | U>(callback: (acc: U, curr: T, index: number, array: T[]) => U, initial: U): V extends number ? Tuple<U[number], V> : V;
+    pipe<U>(mapper: Fn<[this], U>): U;
+    pipeEach<U extends unknown[]>(...mappers: { [I in keyof U]: Fn<[At<[this, ...U], I>], U[I]> }): Last<U>;
+    reduce<U = T>(callback: Fn<[U, U, number, U[]], U>): T extends U ? U : never;
+    reduce<U extends unknown[], V extends number | U>(callback: Fn<[U, T, number, T[]], U>, initial: U): V extends number ? Tuple<U[number], V> : V;
     slice(start?: number, end?: number): T[];
     slice<U extends number = Integer.Zero>(start: U): Slice<[...this], U, this[Key.Length]>;
     slice<U extends number = Integer.Zero, V extends number = this[Key.Length]>(start: U, end: V): Slice<[...this], U, V>;
@@ -107,20 +108,20 @@ declare global {
 
   interface ReadonlyArray<T> {
     readonly depth: number;
-    map<U>(callback: (value: T, index: number, array: readonly T[]) => U, thisArg?: unknown): { -readonly [I in keyof this]: U };
-    map<U, V extends number | U[]>(callback: (value: T, index: number, array: readonly T[]) => U, thisArg?: unknown): V extends number ? Tuple<U, V> : V;
+    map<U>(callback: Fn<[T, number, readonly T[]], U>, thisArg?: unknown): { -readonly [I in keyof this]: U };
+    map<U, V extends number | U[]>(callback: Fn<[T, number, readonly T[]], U>, thisArg?: unknown): V extends number ? Tuple<U, V> : V;
   }
 
   interface FunctionConstructor {
-    call<T extends (...args: any[]) => unknown>(callback: T, ...args: Parameters<T>): ReturnType<T>;
+    call<T extends Fn<any[], unknown>>(callback: T, ...args: Parameters<T>): ReturnType<T>;
   }
 
   interface Function {
-    bindArgs<T extends (...args: any[]) => unknown, U extends number>(this: T, ...args: Take<Parameters<T>, U>): (...args: Drop<Parameters<T>, U>) => ReturnType<T>;
-    bindWhen<T extends (...args: any[]) => unknown>(this: T, condition: OrFunction<Parameters<T>, unknown>): (...args: Parameters<T>) => Optional<ReturnType<T>>;
-    callWhen<T extends (...args: any[]) => unknown>(this: T, condition: OrFunction<Parameters<T>, unknown>, ...args: Parameters<T>): Optional<ReturnType<T>>;
-    invokeWhen<T extends (...args: any[]) => unknown>(this: T, condition: OrFunction<Parameters<T>, unknown>, ...args: Parameters<T>): void;
-    splitArgs<T extends (...args: any[]) => unknown, U extends number>(this: T, index: U): (...args: Take<Parameters<T>, U>) => (...args: Drop<Parameters<T>, U>) => ReturnType<T>;
+    bindArgs<T extends Fn<any[], unknown>, U extends number>(this: T, ...args: Take<Parameters<T>, U>): Fn<Drop<Parameters<T>, U>, ReturnType<T>>;
+    bindWhen<T extends Fn<any[], unknown>>(this: T, condition: OrFn<Parameters<T>, unknown>): Fn<Parameters<T>, Optional<ReturnType<T>>>;
+    callWhen<T extends Fn<any[], unknown>>(this: T, condition: OrFn<Parameters<T>, unknown>, ...args: Parameters<T>): Optional<ReturnType<T>>;
+    invokeWhen<T extends Fn<any[], unknown>>(this: T, condition: OrFn<Parameters<T>, unknown>, ...args: Parameters<T>): void;
+    splitArgs<T extends Fn<any[], unknown>, U extends number>(this: T, index: U): Fn<Take<Parameters<T>, U>, Fn<Drop<Parameters<T>, U>, ReturnType<T>>>;
   }
 
   interface Math {
@@ -142,7 +143,7 @@ declare module 'styled-components' {
 
   export interface ThemeProviderProps {
     children?: ReactNode;
-    theme: OrFunction<[Partial<DefaultTheme>], Partial<DefaultTheme>>;
+    theme: OrFn<[Partial<DefaultTheme>], Partial<DefaultTheme>>;
   }
 
   export function ThemeProvider(props: ThemeProviderProps): Nullable<ReactElement>;

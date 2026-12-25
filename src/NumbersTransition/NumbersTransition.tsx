@@ -3,7 +3,7 @@ import { StyleSheetManager, ThemeProvider } from 'styled-components';
 import type {
   BigDecimal,
   Optional,
-  OrFunction,
+  OrFn,
   ReactElement,
   ReactEvent,
   ReactNode,
@@ -105,7 +105,7 @@ export interface NumbersTransitionProps<
   digitGroupSeparatorView?: View<U, V>;
   negativeCharacterView?: View<W, X>;
   invalidView?: View<Y, Z>;
-  forwardProps?: OrFunction<[NumbersTransitionTheme], string[]>;
+  forwardProps?: OrFn<[theme: NumbersTransitionTheme], string[]>;
 }
 
 const NumbersTransition = <
