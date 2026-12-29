@@ -646,10 +646,7 @@ interface UseElementsLengthOptions {
 export const useElementsLength = (options: UseElementsLengthOptions): ElementsLength => {
   const { precision, digitGroupSeparator, isValueValid, currentValue, hasSignChanged, numberOfDigits }: UseElementsLengthOptions = options;
 
-  const calculateNumberOfDigitGroupSeparators: (numberOfDigits: number) => number = useNumberOfDigitGroupSeparators({
-    precision,
-    digitGroupSeparator,
-  });
+  const calculateNumberOfDigitGroupSeparators: Fn<[number], number> = useNumberOfDigitGroupSeparators({ precision, digitGroupSeparator });
 
   const invalidLength: number = Number(!isValueValid);
   const negativeCharacterLength: number = Number(isValueValid && (hasSignChanged || currentValue < Integer.Zero));
@@ -1052,11 +1049,7 @@ export const useHorizontalAnimationWidths = (options: UseHorizontalAnimationWidt
 
   const [animationStartWidth, setAnimationStartWidth]: ReactState<number> = useState<number>(Integer.Zero);
   const { numberOfAnimations }: NumbersTransitionTheme = useTheme();
-
-  const calculateNumberOfDigitGroupSeparators: (numberOfDigits: number) => number = useNumberOfDigitGroupSeparators({
-    precision,
-    digitGroupSeparator,
-  });
+  const calculateNumberOfDigitGroupSeparators: Fn<[number], number> = useNumberOfDigitGroupSeparators({ precision, digitGroupSeparator });
 
   const numberOfDigits: number =
     numberOfAnimations === AnimationNumber.Two || previousValue < currentValue === (animationTransition === AnimationTransition.None)
